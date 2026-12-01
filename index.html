@@ -17,7 +17,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai.",reserve_abonnes:"Cette Vision est réservée aux abonnés autorisés.",direct_termine:"Cette Vision est terminée",direct_introuvable:"Cette Vision est terminée",session:"Reconnectez-vous pour continuer.",profil_absent:"Votre profil doit être préparé avant cet essai.",soi_meme:"C’est votre propre Vision : regardez-la depuis un autre compte.",compte_suspendu:"Votre compte est suspendu.",video_indisponible:"La vidéo est indisponible pour le moment.",demande_invalide:"Cette demande n’est pas valide. Actualisez la page.",reseau:"Connexion indisponible. Réessayez.",invalide:"Réponse vidéo invalide. Réessayez plus tard."};
 const message=e=>messages[e?.code]||"Vision Live ne répond pas pour l’instant.";
 let client=null, room=null, epoch=0, listEpoch=0, selected=null, attached=null, deadline=0, renewTimer=null, expiryTimer=null, connectTimer=null, subscription=null, current=null;
-let listTimer=null, userId=null;
+let listTimer=null, userId=null, reconnecting=false;
 let selectedAudio=null, audioTrack=null, attachedAudio=null, audioEpoch=0, audioMuted=false;
 const requests=new Set();
 function stopListTimer(){clearTimeout(listTimer);listTimer=null;}
@@ -36,7 +36,7 @@ function audioAvailability(muted){
 function cleanup(text){
  clearAudio();
  stopListTimer();
- epoch++;clearTimeout(renewTimer);clearTimeout(expiryTimer);clearTimeout(connectTimer);renewTimer=expiryTimer=connectTimer=null;
+ epoch++;reconnecting=false;clearTimeout(renewTimer);clearTimeout(expiryTimer);clearTimeout(connectTimer);renewTimer=expiryTimer=connectTimer=null;
  for(const c of requests)c.abort();requests.clear();
  const old=room;room=null;current=null;selected=null;deadline=0;
  if(attached){try{attached.detach($('video'));}catch{}attached=null;}
@@ -48,7 +48,7 @@ function showLogin(){userId=null;listEpoch++;cleanup();$('password').value='';$(
 async function api(action,direct,signal){
  if(!['accueil','direct.regarder'].includes(action))throw {code:'invalide'};
  const {data,error}=await client.auth.getSession();if(error||!data.session)throw {code:'session'};
- let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{})}),signal});b=await r.json();}catch(e){if(signal?.aborted)throw e;throw {code:'reseau'};}
+ let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{})}),signal});b=await r.json();}catch(e){throw {code:'reseau'};}
  if(!r.ok||b.ok!==true)throw {code:typeof b.code==='string'?b.code:'invalide'};return b;
 }
 async function request(action,id){const c=new AbortController();requests.add(c);const timer=setTimeout(()=>c.abort(),15000);try{return await api(action,id,c.signal);}finally{clearTimeout(timer);requests.delete(c);}}
@@ -93,14 +93,14 @@ async function watch(d){
  }
  if(pub.source!==LivekitClient.Track.Source.Camera||pub.trackSid!==selected||track.kind!==LivekitClient.Track.Kind.Video)return;
  attached=track;track.attach($('video'));$('video').muted=true;$('video').playsInline=true;say('Vision en direct');$('video').play().catch(()=>{if(g===epoch)say('Touchez « Lire la vidéo ».');});});
- r.on(E.TrackUnsubscribed,(track)=>{if(g!==epoch)return;if(track===attached)cleanup('Cette Vision est terminée');else if(track===audioTrack)clearAudio();});
- r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selected)cleanup('Cette Vision est terminée');else if(pub.trackSid===selectedAudio)clearAudio();});
+ r.on(E.TrackUnsubscribed,(track)=>{if(g!==epoch)return;if(track===attached&&!reconnecting)cleanup('Cette Vision est terminée');else if(track===audioTrack)clearAudio();});
+ r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selected&&!reconnecting)cleanup('Cette Vision est terminée');else if(pub.trackSid===selectedAudio)clearAudio();});
  r.on(E.TrackMuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(true);});
  r.on(E.TrackUnmuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(false);});
- r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&p.identity===current?.publisher)cleanup('Cette Vision est terminée');});
+ r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&!reconnecting&&p.identity===current?.publisher)cleanup('Cette Vision est terminée');});
  r.on(E.Disconnected,()=>{if(g===epoch)cleanup('Cette Vision est terminée');});
- r.on(E.Reconnecting,()=>{if(g===epoch){say('Reconnexion…');if(connectTimer)return;connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion interrompue.');},20000);}});
- r.on(E.Reconnected,()=>{if(g===epoch){clearTimeout(connectTimer);connectTimer=null;subscriptions(g);say('Vision en direct');}});
+ r.on(E.Reconnecting,()=>{if(g===epoch){reconnecting=true;say('Reconnexion…');if(connectTimer)return;connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion interrompue.');},30000);}});
+ r.on(E.Reconnected,()=>{if(g===epoch){clearTimeout(connectTimer);connectTimer=null;reconnecting=false;subscriptions(g);if(g===epoch)say('Vision en direct');}});
  connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion expirée.');},30000);
  await r.connect(s.url,s.token,{autoSubscribe:false});s.token='';
  if(g!==epoch){await r.disconnect();return;}
