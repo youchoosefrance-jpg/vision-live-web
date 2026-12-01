@@ -6,7 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js" integrity="sha384-q3RIS2hdqSUUJyfKjLY7XL13pdapMLYRnU1QFufByuw2/zfHdFrffgVB7teCt2Vk" crossorigin="anonymous"></script>
 <style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}</style>
 </head><body><h1>Vision Live</h1><p>Regardez les directs auxquels votre compte est invité.</p><p id="status" role="status" aria-live="polite"></p>
-<section id="login"><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
+<section id="login"><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
 <section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><div id="list"></div></section>
 <section id="player" hidden><h2 id="title"></h2><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><button id="back">Retour aux directs</button><small>Vidéo sans son. Gardez cette page visible pendant la lecture.</small></section>
 <script id="vision-app">
@@ -14,11 +14,15 @@
 (() => {
 const $=id=>document.getElementById(id), say=text=>{$('status').textContent=text;};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai.",reserve_abonnes:"Cette Vision est réservée aux abonnés autorisés.",direct_termine:"Cette Vision est terminée",direct_introuvable:"Cette Vision est terminée",session:"Reconnectez-vous pour continuer.",profil_requis:"Votre profil doit être préparé avant cet essai.",reseau:"Connexion indisponible. Réessayez.",invalide:"Réponse vidéo invalide. Réessayez plus tard."};
+const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai.",reserve_abonnes:"Cette Vision est réservée aux abonnés autorisés.",direct_termine:"Cette Vision est terminée",direct_introuvable:"Cette Vision est terminée",session:"Reconnectez-vous pour continuer.",profil_absent:"Votre profil doit être préparé avant cet essai.",soi_meme:"C’est votre propre Vision : regardez-la depuis un autre compte.",compte_suspendu:"Votre compte est suspendu.",video_indisponible:"La vidéo est indisponible pour le moment.",demande_invalide:"Cette demande n’est pas valide. Actualisez la page.",reseau:"Connexion indisponible. Réessayez.",invalide:"Réponse vidéo invalide. Réessayez plus tard."};
 const message=e=>messages[e?.code]||"Vision Live ne répond pas pour l’instant.";
 let client=null, room=null, epoch=0, listEpoch=0, selected=null, attached=null, deadline=0, renewTimer=null, expiryTimer=null, connectTimer=null, subscription=null, current=null;
+let listTimer=null, userId=null;
 const requests=new Set();
+function stopListTimer(){clearTimeout(listTimer);listTimer=null;}
+function scheduleList(){stopListTimer();if(!document.hidden&&!$('home').hidden&&$('player').hidden)listTimer=setTimeout(()=>{listTimer=null;if(!document.hidden&&!$('home').hidden&&$('player').hidden)list();},15000);}
 function cleanup(text){
+ stopListTimer();
  epoch++;clearTimeout(renewTimer);clearTimeout(expiryTimer);clearTimeout(connectTimer);renewTimer=expiryTimer=connectTimer=null;
  for(const c of requests)c.abort();requests.clear();
  const old=room;room=null;current=null;selected=null;deadline=0;
@@ -27,7 +31,7 @@ function cleanup(text){
  const v=$('video');v.pause();v.srcObject=null;v.removeAttribute('src');v.load();
  if(text)say(text);
 }
-function showLogin(){listEpoch++;cleanup();$('password').value='';$('list').replaceChildren();$('home').hidden=true;$('player').hidden=true;$('login').hidden=false;}
+function showLogin(){userId=null;listEpoch++;cleanup();$('password').value='';$('list').replaceChildren();$('home').hidden=true;$('player').hidden=true;$('login').hidden=false;}
 async function api(action,direct,signal){
  if(!['accueil','direct.regarder'].includes(action))throw {code:'invalide'};
  const {data,error}=await client.auth.getSession();if(error||!data.session)throw {code:'session'};
@@ -81,18 +85,24 @@ async function watch(d){
 }
 async function list(){
  cleanup();const n=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('login').hidden=true;$('list').replaceChildren();$('refresh').disabled=true;say('Chargement…');
- try{const b=await request('accueil');if(n!==listEpoch)return;if(!Array.isArray(b.directs)||b.directs.length>100)throw {code:'invalide'};
- for(const d of b.directs){if(!UUID.test(d.id)||!UUID.test(d.diffuseur))continue;const a=document.createElement('article'),title=document.createElement('h2'),name=document.createElement('p'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);name.textContent='Vision de '+String(d.profil?.nom||'un membre');button.textContent='Regarder';button.onclick=()=>watch(d);a.append(title,name,button);$('list').append(a);}
+ try{const {data,error}=await client.auth.getSession();if(n!==listEpoch)return;if(error||!data.session)throw {code:'session'};userId=data.session.user?.id||null;const b=await request('accueil');if(n!==listEpoch)return;if(!Array.isArray(b.directs)||b.directs.length>100)throw {code:'invalide'};
+ for(const d of b.directs){if(!UUID.test(d.id)||!UUID.test(d.diffuseur))continue;const a=document.createElement('article'),title=document.createElement('h2'),name=document.createElement('p'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);name.textContent='Vision de '+String(d.profil?.nom||'un membre');const own=d.diffuseur===userId;if(own)name.textContent='Votre Vision';button.textContent='Regarder';button.disabled=own;button.onclick=()=>{if(!own)watch(d);};a.append(title,name,button);$('list').append(a);}
  say($('list').children.length?'Choisissez une Vision.':'Aucun direct en cours.');
- }catch(e){if(n===listEpoch)say(message(e));}finally{if(n===listEpoch)$('refresh').disabled=false;}
+ }catch(e){if(n===listEpoch)say(message(e));}finally{if(n===listEpoch){$('refresh').disabled=false;scheduleList();}}
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('connect').disabled=true;say('Connexion…');let password=$('password').value;$('password').value='';try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password});password='';if(error){say('Identifiants refusés. Vérifiez votre compte.');return;}await list();}catch{say('Connexion indisponible. Réessayez.');}finally{password='';$('connect').disabled=false;}};
+$('forgot').onclick=async()=>{
+ const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();return;}
+ $('forgot').disabled=true;$('password').value='';
+ try{await client.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin+location.pathname});}catch{}
+ finally{say('Si un compte correspond à cette adresse, un e-mail de réinitialisation vous sera envoyé.');$('forgot').disabled=false;}
+};
 $('refresh').onclick=list;
 $('back').onclick=list;
 $('play').onclick=()=>{if(!room)return;$('video').play().then(()=>say('Vision en direct')).catch(()=>say('Lecture indisponible. Revenez aux directs.'));};
 $('logout').onclick=async()=>{showLogin();try{await client.auth.signOut({scope:'local'});say('Vous êtes déconnecté.');}catch{say('Déconnexion à vérifier. Fermez cet onglet.');}};
 window.addEventListener('pagehide',()=>{listEpoch++;cleanup();subscription?.unsubscribe();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(room||!$('player').hidden))cleanup('Lecture arrêtée en arrière-plan. Revenez aux directs.');else if(room&&Date.now()>=deadline)cleanup('Session expirée.');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListTimer();if(!$('home').hidden){listEpoch++;for(const c of requests)c.abort();requests.clear();$('refresh').disabled=false;}if(room||!$('player').hidden)cleanup('Lecture arrêtée en arrière-plan. Revenez aux directs.');}else if(room&&Date.now()>=deadline)cleanup('Session expirée.');else scheduleList();});
 (async()=>{try{
  const u=new URL(VISION_CONFIG.supabaseUrl);if(u.protocol!=='https:'||u.origin!==VISION_CONFIG.supabaseUrl||!VISION_CONFIG.anonKey||VISION_CONFIG.anonKey.startsWith('sb_secret_'))throw Error();
  if(!VISION_CONFIG.anonKey.startsWith('sb_publishable_')){const parts=VISION_CONFIG.anonKey.split('.');if(parts.length!==3||JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))).role!=='anon')throw Error();}
@@ -100,6 +110,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(room||!$(
  client=supabase.createClient(u.origin,VISION_CONFIG.anonKey,{auth:{persistSession:true,storage:sessionStorage,autoRefreshToken:true,detectSessionInUrl:false}});
  subscription=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){showLogin();say('Reconnectez-vous pour continuer.');}}).data.subscription;
  const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session)await list();else say('Connectez-vous avec votre compte invité.');
- }catch{$('connect').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
+ }catch{$('connect').disabled=true;$('forgot').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
 })();
 </script></body></html>
