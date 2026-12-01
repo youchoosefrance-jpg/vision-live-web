@@ -8,7 +8,7 @@
 </head><body><h1>Vision Live</h1><p>Regardez les directs auxquels votre compte est invité.</p><p id="status" role="status" aria-live="polite"></p>
 <section id="login"><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
 <section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><div id="list"></div></section>
-<section id="player" hidden><h2 id="title"></h2><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><button id="back">Retour aux directs</button><small>Vidéo sans son. Gardez cette page visible pendant la lecture.</small></section>
+<section id="player" hidden><h2 id="title"></h2><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><audio id="audio" muted></audio><button id="sound" disabled>Activer le son</button><p id="soundStatus" role="status" aria-live="polite">Cette Vision est diffusée sans son</p><button id="back">Retour aux directs</button><small>Le son reste coupé tant que vous ne l’activez pas. Gardez cette page visible pendant la lecture.</small></section>
 <script id="vision-app">
 'use strict';
 (() => {
@@ -18,10 +18,23 @@ const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai
 const message=e=>messages[e?.code]||"Vision Live ne répond pas pour l’instant.";
 let client=null, room=null, epoch=0, listEpoch=0, selected=null, attached=null, deadline=0, renewTimer=null, expiryTimer=null, connectTimer=null, subscription=null, current=null;
 let listTimer=null, userId=null;
+let selectedAudio=null, audioTrack=null, attachedAudio=null, audioEpoch=0, audioMuted=false;
 const requests=new Set();
 function stopListTimer(){clearTimeout(listTimer);listTimer=null;}
 function scheduleList(){stopListTimer();if(!document.hidden&&!$('home').hidden&&$('player').hidden)listTimer=setTimeout(()=>{listTimer=null;if(!document.hidden&&!$('home').hidden&&$('player').hidden)list();},15000);}
+function clearAudio(text='Cette Vision est diffusée sans son'){
+ audioEpoch++;selectedAudio=null;audioTrack=null;audioMuted=false;
+ if(attachedAudio){try{attachedAudio.detach($('audio'));}catch{}attachedAudio=null;}
+ const a=$('audio');a.pause();a.muted=true;a.srcObject=null;a.removeAttribute('src');a.load();
+ $('sound').disabled=true;$('soundStatus').textContent=text;
+}
+function audioAvailability(muted){
+ audioMuted=muted;audioEpoch++;const a=$('audio');a.pause();a.muted=true;
+ $('sound').disabled=!audioTrack||muted;
+ $('soundStatus').textContent=muted?'Pas de son diffusé':'Son désactivé. Touchez « Activer le son ».';
+}
 function cleanup(text){
+ clearAudio();
  stopListTimer();
  epoch++;clearTimeout(renewTimer);clearTimeout(expiryTimer);clearTimeout(connectTimer);renewTimer=expiryTimer=connectTimer=null;
  for(const c of requests)c.abort();requests.clear();
@@ -60,6 +73,9 @@ function subscriptions(g){if(g!==epoch||!room||!current)return;
  const cameras=p?[...p.trackPublications.values()].filter(p=>p.source===LivekitClient.Track.Source.Camera):[];
  if(cameras.length>1){cleanup('Source vidéo ambiguë.');return;}
  if(cameras.length===1){const pub=cameras[0];if(selected&&selected!==pub.trackSid){cleanup('Cette Vision est terminée');return;}selected=pub.trackSid;pub.setSubscribed(true);}
+ const microphones=p?[...p.trackPublications.values()].filter(pub=>pub.source===LivekitClient.Track.Source.Microphone&&pub.kind===LivekitClient.Track.Kind.Audio):[];
+ if(microphones.length!==1){clearAudio(microphones.length?'Pas de son diffusé : source audio ambiguë.':'Cette Vision est diffusée sans son');return;}
+ const mic=microphones[0];if(selectedAudio!==mic.trackSid){clearAudio();selectedAudio=mic.trackSid;mic.setSubscribed(true);}
 }
 async function watch(d){
  cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');
@@ -69,10 +85,18 @@ async function watch(d){
  const r=new LivekitClient.Room({adaptiveStream:false,dynacast:false});room=r;
  const E=LivekitClient.RoomEvent;
  r.on(E.TrackPublished,()=>subscriptions(g));
- r.on(E.TrackSubscribed,(track,pub,p)=>{if(g!==epoch||p.identity!==current?.publisher||pub.source!==LivekitClient.Track.Source.Camera||pub.trackSid!==selected||track.kind!==LivekitClient.Track.Kind.Video)return;
+ r.on(E.TrackSubscribed,(track,pub,p)=>{
+ if(g!==epoch||p.identity!==current?.publisher)return;
+ if(pub.source===LivekitClient.Track.Source.Microphone&&pub.trackSid===selectedAudio&&track.kind===LivekitClient.Track.Kind.Audio){
+  if(audioTrack&&audioTrack!==track){const sid=selectedAudio;clearAudio();selectedAudio=sid;}
+  audioTrack=track;audioAvailability(pub.isMuted===true||track.isMuted===true);return;
+ }
+ if(pub.source!==LivekitClient.Track.Source.Camera||pub.trackSid!==selected||track.kind!==LivekitClient.Track.Kind.Video)return;
  attached=track;track.attach($('video'));$('video').muted=true;$('video').playsInline=true;say('Vision en direct');$('video').play().catch(()=>{if(g===epoch)say('Touchez « Lire la vidéo ».');});});
- r.on(E.TrackUnsubscribed,(track)=>{if(g===epoch&&track===attached)cleanup('Cette Vision est terminée');});
- r.on(E.TrackUnpublished,pub=>{if(g===epoch&&pub.trackSid===selected)cleanup('Cette Vision est terminée');});
+ r.on(E.TrackUnsubscribed,(track)=>{if(g!==epoch)return;if(track===attached)cleanup('Cette Vision est terminée');else if(track===audioTrack)clearAudio();});
+ r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selected)cleanup('Cette Vision est terminée');else if(pub.trackSid===selectedAudio)clearAudio();});
+ r.on(E.TrackMuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(true);});
+ r.on(E.TrackUnmuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(false);});
  r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&p.identity===current?.publisher)cleanup('Cette Vision est terminée');});
  r.on(E.Disconnected,()=>{if(g===epoch)cleanup('Cette Vision est terminée');});
  r.on(E.Reconnecting,()=>{if(g===epoch){say('Reconnexion…');if(connectTimer)return;connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion interrompue.');},20000);}});
@@ -96,6 +120,15 @@ $('forgot').onclick=async()=>{
  $('forgot').disabled=true;$('password').value='';
  try{await client.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:location.origin+location.pathname});}catch{}
  finally{say('Si un compte correspond à cette adresse, un e-mail de réinitialisation vous sera envoyé.');$('forgot').disabled=false;}
+};
+$('sound').onclick=()=>{
+ if(!room||!audioTrack||audioMuted||document.hidden)return;
+ const track=audioTrack,g=epoch,aGeneration=++audioEpoch,a=$('audio');
+ try{
+  if(attachedAudio!==track){track.attach(a);attachedAudio=track;}
+  a.muted=false;
+  Promise.resolve(a.play()).then(()=>{if(g===epoch&&aGeneration===audioEpoch&&audioTrack===track)$('soundStatus').textContent='Son activé';}).catch(()=>{if(g===epoch&&aGeneration===audioEpoch&&audioTrack===track){a.pause();a.muted=true;$('soundStatus').textContent='Lecture audio bloquée. Touchez « Activer le son » pour réessayer.';}});
+ }catch{a.pause();a.muted=true;$('soundStatus').textContent='Lecture audio indisponible. Réessayez.';}
 };
 $('refresh').onclick=list;
 $('back').onclick=list;
