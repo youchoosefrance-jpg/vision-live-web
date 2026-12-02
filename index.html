@@ -1,27 +1,38 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vision Live — Regarder</title>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QUI6JiRpQmhVBNNsPfVAjsvE0gSNQaIS8kQIYNESqDg=' 'sha256-c7wXkLeD1pJ9DcN0XieznuL4kD/fX+1d1f9RBJvy18M=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-0zu4YcwnCe6sWCA76miqhLP0na01OYnnHg3zSZjooTA='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://vision-live-essai-wp7874y2.livekit.cloud https://vision-live-essai-wp7874y2.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vision Live — Regarder</title>
 <!-- Configuration publique par Claude avant publication. Aucun secret serveur. -->
 <script>const VISION_CONFIG = Object.freeze({supabaseUrl:"https://fpyhyhiuvbtrjjiadzwx.supabase.co",anonKey:"sb_publishable_AtKuDtWNkUsv-lm_qBoxew_0DMK-rWg",functionName:"vision-live"});</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js" integrity="sha384-q3RIS2hdqSUUJyfKjLY7XL13pdapMLYRnU1QFufByuw2/zfHdFrffgVB7teCt2Vk" crossorigin="anonymous"></script>
-<style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}</style>
-</head><body><h1>Vision Live</h1><p>Regardez les directs Vision en cours.</p><p id="status" role="status" aria-live="polite"></p>
+<style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#duration{font-size:26px;font-weight:600}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}</style>
+</head><body><h1>Vision Live</h1><p>Regardez les directs Vision en cours.</p><button id="switchAccount" type="button">Changer de compte</button><p id="status" role="status" aria-live="polite"></p>
 <section id="login" hidden><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="magic" type="button">Recevoir mon lien de connexion par e-mail</button><div id="codeBox" hidden><label for="code">Code reçu par e-mail</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button id="verify" type="button">Valider le code</button></div><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
-<section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><div id="list"></div></section>
-<section id="player" hidden><h2 id="title"></h2><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><audio id="audio" muted></audio><button id="sound" disabled>Activer le son</button><p id="soundStatus" role="status" aria-live="polite">Cette Vision est diffusée sans son</p><button id="back">Retour aux directs</button><small>Le son reste coupé tant que vous ne l’activez pas. Gardez cette page visible pendant la lecture.</small></section>
+<section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><button id="moderation" hidden disabled>Modération</button><section id="moderationPanel" hidden><h2>Signalements</h2><p id="moderationStatus" role="status"></p><label for="mfaCode">Code de double authentification</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button id="mfaVerify">Valider le code</button><p>Configurer un authentificateur est facultatif pour regarder. La validation du premier code sécurise ce compte et peut déconnecter ses autres sessions.</p><button id="mfaEnroll" type="button">Configurer mon authentificateur</button><div id="mfaEnrollment" hidden><img id="mfaQr" alt="QR code privé à scanner dans votre authentificateur" width="240" height="240"><p>Clé de configuration privée, affichée uniquement pendant cette étape :</p><code id="mfaSecret"></code><p>Gardez votre authentificateur. Cette clé n’est pas un code de récupération à usage unique.</p><button id="mfaCancel" type="button">Annuler la configuration</button></div><div id="reports"></div><button id="reportsNext" hidden>Page suivante</button></section><div id="list"></div></section>
+<section id="player" hidden><h2 id="title"></h2><p id="duration" hidden></p><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><audio id="audio" muted></audio><button id="sound" disabled>Activer le son</button><p id="soundStatus" role="status" aria-live="polite">Cette Vision est diffusée sans son</p><div id="reportControls" hidden><button id="report" disabled>Signaler cette Vision</button><label for="reportReason">Motif du signalement</label><select id="reportReason"><option value="violence">Violence</option><option value="haine">Haine</option><option value="nudite">Nudité</option><option value="mineur_en_danger">Mineur en danger</option><option value="danger">Danger</option><option value="vie_privee">Vie privée</option><option value="autre">Autre motif</option></select><p id="reportStatus" role="status"></p></div><button id="back">Actualiser les directs</button><small>Le son reste coupé tant que vous ne l’activez pas. Gardez cette page visible pendant la lecture.</small></section>
 <script id="vision-app">
 'use strict';
 (() => {
+if(window.top!==window.self){document.body.replaceChildren();return;}
 const $=id=>document.getElementById(id), say=text=>{$('status').textContent=text;};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai.",reserve_abonnes:"Cette Vision est réservée aux abonnés autorisés.",direct_termine:"Cette Vision est terminée",direct_introuvable:"Cette Vision est terminée",session:"Reconnectez-vous pour continuer.",profil_absent:"Votre profil doit être préparé avant cet essai.",soi_meme:"C’est votre propre Vision : regardez-la depuis un autre compte.",compte_suspendu:"Votre compte est suspendu.",video_indisponible:"La vidéo est indisponible pour le moment.",demande_invalide:"Cette demande n’est pas valide. Actualisez la page.",reseau:"Connexion indisponible. Réessayez.",invalide:"Réponse vidéo invalide. Réessayez plus tard."};
+const messages={hors_essai:"Votre compte n’est pas encore invité à cet essai.",reserve_abonnes:"Cette Vision est réservée aux abonnés autorisés.",direct_termine:"Le direct est terminé. Merci d\'avoir regardé.",direct_introuvable:"Le direct est terminé. Merci d\'avoir regardé.",droit:"Ce compte n’a pas accès à la modération.",double_authentification:"Validez votre double authentification pour accéder à la modération.",session:"Reconnectez-vous pour continuer.",profil_absent:"Votre profil doit être préparé avant cet essai.",soi_meme:"C’est votre propre Vision : regardez-la depuis un autre compte.",compte_suspendu:"Votre compte est suspendu.",video_indisponible:"La vidéo est indisponible pour le moment.",demande_invalide:"Cette demande n’est pas valide. Actualisez la page.",reseau:"Connexion indisponible. Réessayez.",invalide:"Réponse vidéo invalide. Réessayez plus tard."};
 const message=e=>messages[e?.code]||"Vision Live ne répond pas pour l’instant.";
 let client=null, room=null, epoch=0, listEpoch=0, selected=null, attached=null, deadline=0, renewTimer=null, expiryTimer=null, connectTimer=null, subscription=null, current=null;
 let listTimer=null, userId=null, reconnecting=false;
-let selectedAudio=null, audioTrack=null, attachedAudio=null, audioEpoch=0, audioMuted=false;
+let durationTimer=null;
+function clearDuration(){clearInterval(durationTimer);durationTimer=null;$('duration').hidden=true;$('duration').textContent='';}
+function startDuration(debut,g){
+ clearDuration();const start=typeof debut==='string'?Date.parse(debut):NaN;if(!Number.isFinite(start))return;
+ const update=()=>{if(g!==epoch||!room){clearDuration();return;}const seconds=Math.floor(Math.max(0,Date.now()-start)/1000);$('duration').textContent='En direct depuis '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');$('duration').hidden=false;};
+ update();durationTimer=setInterval(update,1000);
+}
+let selectedAudio=null, audioTrack=null, attachedAudio=null, audioEpoch=0, audioMuted=false, audioSeen=false;
+let nominalUser=null,authGeneration=0,resumeDirect=null;
 const requests=new Set();
 function stopListTimer(){clearTimeout(listTimer);listTimer=null;}
-function scheduleList(){stopListTimer();if(!document.hidden&&!$('home').hidden&&$('player').hidden)listTimer=setTimeout(()=>{listTimer=null;if(!document.hidden&&!$('home').hidden&&$('player').hidden)list();},15000);}
+function scheduleList(){stopListTimer();if(!document.hidden&&!$('home').hidden&&$('player').hidden&&$('moderationPanel').hidden)listTimer=setTimeout(()=>{listTimer=null;if(!document.hidden&&!$('home').hidden&&$('player').hidden)list();},15000);}
 function clearAudio(text='Cette Vision est diffusée sans son'){
  audioEpoch++;selectedAudio=null;audioTrack=null;audioMuted=false;
  if(attachedAudio){try{attachedAudio.detach($('audio'));}catch{}attachedAudio=null;}
@@ -31,9 +42,11 @@ function clearAudio(text='Cette Vision est diffusée sans son'){
 function audioAvailability(muted){
  audioMuted=muted;audioEpoch++;const a=$('audio');a.pause();a.muted=true;
  $('sound').disabled=!audioTrack||muted;
- $('soundStatus').textContent=muted?'Pas de son diffusé':'Son désactivé. Touchez « Activer le son ».';
+ $('soundStatus').textContent=muted?'Le diffuseur a coupé le son':'Son désactivé. Touchez « Activer le son ».';
 }
 function cleanup(text){
+ resumeDirect=null;audioSeen=false;clearDuration();
+ $('report').disabled=true;$('reportStatus').textContent='';
  clearAudio();
  stopListTimer();
  epoch++;reconnecting=false;clearTimeout(renewTimer);clearTimeout(expiryTimer);clearTimeout(connectTimer);renewTimer=expiryTimer=connectTimer=null;
@@ -44,14 +57,28 @@ function cleanup(text){
  const v=$('video');v.pause();v.srcObject=null;v.removeAttribute('src');v.load();
  if(text)say(text);
 }
-function showLogin(){userId=null;listEpoch++;cleanup();$('password').value='';$('list').replaceChildren();$('home').hidden=true;$('player').hidden=true;$('login').hidden=false;}
-async function api(action,direct,signal){
- if(!['accueil','direct.regarder'].includes(action))throw {code:'invalide'};
+function stopForBackground(text){
+ // Remember only public listing fields, never credentials. A new click obtains a new grant.
+ const target=current?{id:current.id,diffuseur:current.publisher.slice('diffuseur-'.length),titre:$('title').textContent}:resumeDirect;
+ cleanup(text);resumeDirect=target;
+}
+function nominalSession(session){return !!nominalUser && session?.user?.id===nominalUser && session.user.is_anonymous===false;}
+function hideNominal(){nominalUser=null;clearMfaEnrollment();$('moderation').hidden=true;$('moderation').disabled=true;$('moderationPanel').hidden=true;$('reports').replaceChildren();$('moderationStatus').textContent='';$('reportControls').hidden=true;$('report').disabled=true;$('reportStatus').textContent='';$('logout').hidden=true;}
+function showLogin(){authGeneration++;hideNominal();userId=null;listEpoch++;cleanup();$('password').value='';$('code').value='';$('codeBox').hidden=true;$('list').replaceChildren();$('home').hidden=true;$('player').hidden=true;$('login').hidden=false;}
+async function completeNominalLogin(g){
+ const {data,error}=await client.auth.getSession();if(g!==authGeneration)return;
+ if(error||!data.session?.user?.id||data.session.user.is_anonymous!==false)throw {code:'session'};
+ nominalUser=data.session.user.id;$('moderation').hidden=false;$('moderation').disabled=false;$('reportControls').hidden=false;$('logout').hidden=false;await list();
+}
+async function requireNominal(){const {data,error}=await client.auth.getSession();if(error||!nominalSession(data.session))throw {code:'droit'};return data.session;}
+async function api(action,direct,signal,extra={}){
+ if(!['accueil','direct.regarder','signalement.deposer','moderation.liste','moderation.arreter','moderation.suspendre'].includes(action))throw {code:'invalide'};
  const {data,error}=await client.auth.getSession();if(error||!data.session)throw {code:'session'};
- let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{})}),signal});b=await r.json();}catch(e){throw {code:'reseau'};}
+ if(!['accueil','direct.regarder'].includes(action)&&!nominalSession(data.session))throw {code:'droit'};
+ let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{}),...extra}),signal});b=await r.json();}catch(e){throw {code:'reseau'};}
  if(!r.ok||b.ok!==true)throw {code:typeof b.code==='string'?b.code:'invalide'};return b;
 }
-async function request(action,id){const c=new AbortController();requests.add(c);const timer=setTimeout(()=>c.abort(),15000);try{return await api(action,id,c.signal);}finally{clearTimeout(timer);requests.delete(c);}}
+async function request(action,id,extra={}){const c=new AbortController();requests.add(c);const timer=setTimeout(()=>c.abort(),15000);try{return await api(action,id,c.signal,extra);}finally{clearTimeout(timer);requests.delete(c);}}
 function session(b,id){
  const m=b.livekit;let u;try{u=new URL(m.url);}catch{throw {code:'invalide'};}
  const until=typeof m.expire==='number'?m.expire*1000:Date.parse(m.expire);
@@ -72,15 +99,16 @@ function subscriptions(g){if(g!==epoch||!room||!current)return;
  const p=room.remoteParticipants.get(current.publisher) || [...room.remoteParticipants.values()].find(p=>p.identity===current.publisher);
  const cameras=p?[...p.trackPublications.values()].filter(p=>p.source===LivekitClient.Track.Source.Camera):[];
  if(cameras.length>1){cleanup('Source vidéo ambiguë.');return;}
- if(cameras.length===1){const pub=cameras[0];if(selected&&selected!==pub.trackSid){cleanup('Cette Vision est terminée');return;}selected=pub.trackSid;pub.setSubscribed(true);}
+ if(cameras.length===1){const pub=cameras[0];if(selected&&selected!==pub.trackSid){cleanup('Le direct est terminé. Merci d\'avoir regardé.');return;}selected=pub.trackSid;pub.setSubscribed(true);}
  const microphones=p?[...p.trackPublications.values()].filter(pub=>pub.source===LivekitClient.Track.Source.Microphone&&pub.kind===LivekitClient.Track.Kind.Audio):[];
- if(microphones.length!==1){clearAudio(microphones.length?'Pas de son diffusé : source audio ambiguë.':'Cette Vision est diffusée sans son');return;}
- const mic=microphones[0];if(selectedAudio!==mic.trackSid){clearAudio();selectedAudio=mic.trackSid;mic.setSubscribed(true);}
+ if(microphones.length!==1){clearAudio(microphones.length?'Pas de son diffusé : source audio ambiguë.':audioSeen?'Le diffuseur a coupé le son':'Cette Vision est diffusée sans son');return;}
+ const mic=microphones[0];audioSeen=true;if(selectedAudio!==mic.trackSid){clearAudio();selectedAudio=mic.trackSid;mic.setSubscribed(true);}
 }
 async function watch(d){
- cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');
+ clearMfaEnrollment();$('moderationPanel').hidden=true;$('reports').replaceChildren();cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');
  try{
  const s=session(await request('direct.regarder',d.id),d.id);if(g!==epoch)return;
+ $('report').disabled=!nominalUser;
  current={id:d.id,publisher:'diffuseur-'+d.diffuseur,url:s.url,room:s.room};deadline=s.until;armExpiry(g);
  const r=new LivekitClient.Room({adaptiveStream:false,dynacast:false});room=r;
  const E=LivekitClient.RoomEvent;
@@ -92,14 +120,14 @@ async function watch(d){
   audioTrack=track;audioAvailability(pub.isMuted===true||track.isMuted===true);return;
  }
  if(pub.source!==LivekitClient.Track.Source.Camera||pub.trackSid!==selected||track.kind!==LivekitClient.Track.Kind.Video)return;
- attached=track;track.attach($('video'));$('video').muted=true;$('video').playsInline=true;say('Vision en direct');$('video').play().catch(()=>{if(g===epoch)say('Touchez « Lire la vidéo ».');});});
- r.on(E.TrackUnsubscribed,(track)=>{if(g!==epoch)return;if(track===attached&&!reconnecting)cleanup('Cette Vision est terminée');else if(track===audioTrack)clearAudio();});
- r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selected&&!reconnecting)cleanup('Cette Vision est terminée');else if(pub.trackSid===selectedAudio)clearAudio();});
+ attached=track;track.attach($('video'));startDuration(d.debut,g);$('video').muted=true;$('video').playsInline=true;say('Vision en direct');$('video').play().catch(()=>{if(g===epoch)say('Touchez « Lire la vidéo ».');});});
+ r.on(E.TrackUnsubscribed,(track)=>{if(g!==epoch)return;if(track===attached&&!reconnecting)cleanup('Le direct est terminé. Merci d\'avoir regardé.');else if(track===audioTrack)clearAudio('Le diffuseur a coupé le son');});
+ r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selected&&!reconnecting)cleanup('Le direct est terminé. Merci d\'avoir regardé.');else if(pub.trackSid===selectedAudio)clearAudio('Le diffuseur a coupé le son');});
  r.on(E.TrackMuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(true);});
  r.on(E.TrackUnmuted,(pub,p)=>{if(g===epoch&&p.identity===current?.publisher&&pub.trackSid===selectedAudio)audioAvailability(false);});
- r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&!reconnecting&&p.identity===current?.publisher)cleanup('Cette Vision est terminée');});
- r.on(E.Disconnected,()=>{if(g===epoch)cleanup('Cette Vision est terminée');});
- r.on(E.Reconnecting,()=>{if(g===epoch){reconnecting=true;say('Reconnexion…');if(connectTimer)return;connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion interrompue.');},30000);}});
+ r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&!reconnecting&&p.identity===current?.publisher)cleanup('Le direct est terminé. Merci d\'avoir regardé.');});
+ r.on(E.Disconnected,()=>{if(g===epoch)cleanup(reconnecting?'La connexion a été perdue. Touchez Actualiser les directs.':'Le direct est terminé. Merci d\'avoir regardé.');});
+ r.on(E.Reconnecting,()=>{if(g===epoch){reconnecting=true;say('Connexion faible, reconnexion en cours…');if(connectTimer)return;connectTimer=setTimeout(()=>{if(g===epoch)cleanup('La connexion a été perdue. Touchez Actualiser les directs.');},30000);}});
  r.on(E.Reconnected,()=>{if(g===epoch){clearTimeout(connectTimer);connectTimer=null;reconnecting=false;subscriptions(g);if(g===epoch)say('Vision en direct');}});
  connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion expirée.');},30000);
  await r.connect(s.url,s.token,{autoSubscribe:false});s.token='';
@@ -108,23 +136,23 @@ async function watch(d){
  }catch(e){if(g===epoch)cleanup(message(e));}
 }
 async function list(){
- cleanup();const n=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('login').hidden=true;$('list').replaceChildren();$('refresh').disabled=true;say('Chargement…');
- try{const {data,error}=await client.auth.getSession();if(n!==listEpoch)return;if(error||!data.session)throw {code:'session'};userId=data.session.user?.id||null;const b=await request('accueil');if(n!==listEpoch)return;if(!Array.isArray(b.directs)||b.directs.length>100)throw {code:'invalide'};
+ clearMfaEnrollment();$('moderationPanel').hidden=true;$('reports').replaceChildren();cleanup();const n=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('login').hidden=true;$('list').replaceChildren();$('refresh').disabled=true;say('Chargement…');
+ try{const {data,error}=await client.auth.getSession();if(n!==listEpoch)return;if(error||!data.session)throw {code:'session'};if(nominalUser&&!nominalSession(data.session))hideNominal();userId=data.session.user?.id||null;const b=await request('accueil');if(n!==listEpoch)return;if(!Array.isArray(b.directs)||b.directs.length>100)throw {code:'invalide'};
  for(const d of b.directs){if(!UUID.test(d.id)||!UUID.test(d.diffuseur))continue;const a=document.createElement('article'),title=document.createElement('h2'),name=document.createElement('p'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);name.textContent='Vision de '+String(d.profil?.nom||'un membre');const own=d.diffuseur===userId;if(own)name.textContent='Votre Vision';button.textContent='Regarder';button.disabled=own;button.onclick=()=>{if(!own)watch(d);};a.append(title,name,button);$('list').append(a);}
  say($('list').children.length?'Choisissez une Vision.':'Aucun direct en cours.');
  }catch(e){if(n===listEpoch)say(message(e));}finally{if(n===listEpoch){$('refresh').disabled=false;scheduleList();}}
 }
-$('loginForm').onsubmit=async e=>{e.preventDefault();$('connect').disabled=true;say('Connexion…');let password=$('password').value;$('password').value='';try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password});password='';if(error){say('Identifiants refusés. Vérifiez votre compte.');return;}await list();}catch{say('Connexion indisponible. Réessayez.');}finally{password='';$('connect').disabled=false;}};
+$('loginForm').onsubmit=async e=>{const g=authGeneration;e.preventDefault();$('connect').disabled=true;say('Connexion…');let password=$('password').value;$('password').value='';try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password});password='';if(g!==authGeneration)return;if(error){say('Identifiants refusés. Vérifiez votre compte.');return;}await completeNominalLogin(g);}catch{if(g===authGeneration)say('Connexion indisponible. Réessayez.');}finally{password='';$('connect').disabled=false;}};
 $('magic').onclick=async()=>{
  const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();return;}
  $('magic').disabled=true;$('password').value='';
  try{await client.auth.signInWithOtp({email:email.value.trim(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});}catch{}
  finally{say('Si ce compte est invité, un e-mail vient de partir. Tapez le code reçu ci-dessous, puis touchez « Valider le code ».');$('codeBox').hidden=false;$('magic').disabled=false;$('code').focus();}
 };
-$('verify').onclick=async()=>{
+$('verify').onclick=async()=>{const g=authGeneration;
  const email=$('email').value.trim(),token=$('code').value.replace(/\s/g,'');if(!email||!/^[0-9]{6,10}$/.test(token)){say('Tapez l’adresse e-mail et le code à chiffres reçu.');return;}
  $('verify').disabled=true;say('Vérification…');
- try{const {error}=await client.auth.verifyOtp({email,token,type:'email'});if(error){say('Code refusé ou expiré. Redemandez un code.');return;}$('code').value='';$('codeBox').hidden=true;await list();}catch{say('Vérification impossible. Réessayez.');}finally{$('verify').disabled=false;}
+ try{const {error}=await client.auth.verifyOtp({email,token,type:'email'});if(g!==authGeneration)return;if(error){say('Code refusé ou expiré. Redemandez un code.');return;}$('code').value='';$('codeBox').hidden=true;await completeNominalLogin(g);}catch{say('Vérification impossible. Réessayez.');}finally{$('verify').disabled=false;}
 };
 $('forgot').onclick=async()=>{
  const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();return;}
@@ -141,23 +169,96 @@ $('sound').onclick=()=>{
   Promise.resolve(a.play()).then(()=>{if(g===epoch&&aGeneration===audioEpoch&&audioTrack===track)$('soundStatus').textContent='Son activé';}).catch(()=>{if(g===epoch&&aGeneration===audioEpoch&&audioTrack===track){a.pause();a.muted=true;$('soundStatus').textContent='Lecture audio bloquée. Touchez « Activer le son » pour réessayer.';}});
  }catch{a.pause();a.muted=true;$('soundStatus').textContent='Lecture audio indisponible. Réessayez.';}
 };
+$('switchAccount').onclick=async()=>{if(!client)return;$('switchAccount').disabled=true;showLogin();$('connect').disabled=true;$('verify').disabled=true;$('magic').disabled=true;try{const {error}=await client.auth.signOut({scope:'local'});say(error?'Déconnexion non confirmée. Réessayez.':'Connectez-vous avec le compte de votre choix.');}catch{say('Déconnexion indisponible. Réessayez.');}finally{$('switchAccount').disabled=false;$('connect').disabled=false;$('verify').disabled=false;$('magic').disabled=false;}};
 $('refresh').onclick=list;
 $('back').onclick=list;
-$('play').onclick=()=>{if(!room)return;$('video').play().then(()=>say('Vision en direct')).catch(()=>say('Lecture indisponible. Revenez aux directs.'));};
+let reportOffset=0,moderationBusy=false;
+let mfaGeneration=0,mfaPending=null,mfaBusy=false;
+function clearMfaEnrollment(){mfaGeneration++;mfaPending=null;mfaBusy=false;$('mfaQr').removeAttribute('src');$('mfaSecret').textContent='';$('mfaEnrollment').hidden=true;$('mfaCode').value='';$('mfaEnroll').disabled=false;$('mfaCancel').disabled=false;$('mfaVerify').disabled=false;}
+$('mfaEnroll').onclick=async()=>{
+ if(!nominalUser||mfaBusy||mfaPending)return;
+ mfaBusy=true;$('mfaEnroll').disabled=true;const g=mfaGeneration;
+ try{
+  const {data:sessionData,error:sessionError}=await client.auth.getSession();
+  if(g!==mfaGeneration)return;
+  if(sessionError||!sessionData.session||!nominalSession(sessionData.session))throw Error();
+  const {data:factors,error:factorError}=await client.auth.mfa.listFactors();
+  if(g!==mfaGeneration)return;if(factorError)throw Error();
+  if(factors?.totp?.some(x=>x.status==='verified')){$('moderationStatus').textContent='Votre authentificateur est déjà configuré. Saisissez son code.';return;}
+  const unfinished=factors?.all?.find(x=>x.factor_type==='totp'&&x.status==='unverified');
+  if(unfinished){mfaPending=unfinished.id;$('mfaEnrollment').hidden=false;$('moderationStatus').textContent='Configuration précédente inachevée. Annulez-la ici avant de recommencer.';return;}
+  const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Vision modération'});
+  if(g!==mfaGeneration)return;if(error||!data?.id||!data?.totp?.qr_code||!data?.totp?.secret)throw Error();
+  mfaPending=data.id;$('mfaEnrollment').hidden=false;
+  const qr=data.totp.qr_code;
+  if(!qr.startsWith('data:image/svg+xml'))throw Error();
+  $('mfaQr').src=qr;$('mfaSecret').textContent=data.totp.secret;$('mfaEnrollment').hidden=false;
+  $('moderationStatus').textContent='Scannez ce QR code, puis saisissez le premier code à six chiffres. Ne partagez ni le QR code ni la clé.';
+ }catch{if(g===mfaGeneration)$('moderationStatus').textContent='Configuration indisponible. Réessayez sans quitter votre session.';}
+ finally{if(g===mfaGeneration){mfaBusy=false;$('mfaEnroll').disabled=!!mfaPending;}}
+};
+$('mfaCancel').onclick=async()=>{
+ if(!nominalUser||mfaBusy||!mfaPending)return;
+ mfaBusy=true;$('mfaCancel').disabled=true;$('mfaVerify').disabled=true;const g=mfaGeneration,id=mfaPending;
+ $('mfaQr').removeAttribute('src');$('mfaSecret').textContent='';$('mfaCode').value='';
+ try{await requireNominal();if(g!==mfaGeneration)return;const {error}=await client.auth.mfa.unenroll({factorId:id});if(g!==mfaGeneration)return;if(error)throw Error();clearMfaEnrollment();$('moderationStatus').textContent='Configuration annulée.';}
+ catch{if(g===mfaGeneration)$('moderationStatus').textContent='Annulation non confirmée. Réessayez avant de recommencer.';}
+ finally{if(g===mfaGeneration){mfaBusy=false;$('mfaCancel').disabled=false;$('mfaVerify').disabled=false;}}
+};
+async function loadReports(){
+ if(!nominalUser||moderationBusy)return;stopListTimer();moderationBusy=true;const g=listEpoch;
+ $('reports').replaceChildren();$('moderationPanel').hidden=false;$('moderationStatus').textContent='Chargement…';
+ try{const r=await request('moderation.liste',null,{offset:reportOffset});if(g!==listEpoch)return;
+ $('moderationStatus').textContent=r.signalements.length?'':'Aucun signalement.';$('reportsNext').hidden=!r.suite;
+ for(const row of r.signalements){const item=document.createElement('article'),label=document.createElement('p');label.textContent=String(row.titre||'Vision')+' — '+String(row.motif)+' — '+String(row.etat_media||row.etat);item.append(label);
+ for(const [action,text] of [['moderation.arreter','Arrêter ce direct'],['moderation.suspendre','Suspendre ce compte']]){const btn=document.createElement('button');btn.textContent=text;btn.onclick=async()=>{
+ if(moderationBusy||!confirm(text+' ? Cette action affecte le diffuseur et les spectateurs.'))return;
+ moderationBusy=true;btn.disabled=true;const generation=listEpoch;
+ try{const result=await request(action,row.direct);if(generation!==listEpoch)return;
+ $('moderationStatus').textContent=(result.suspendu?'Compte suspendu. ':'')+((result.reste===true||result.fermetures_non_confirmees?.length)?'Des fermetures restent à confirmer : réessayez la suspension.':'Arrêt confirmé.');
+ }catch(e){if(generation===listEpoch)$('moderationStatus').textContent=message(e)+' Vérifiez la liste avant de réessayer.';}
+ finally{moderationBusy=false;btn.disabled=false;}
+ };item.append(btn);}
+ $('reports').append(item);}
+ }catch(e){if(g===listEpoch)$('moderationStatus').textContent=message(e);}
+ finally{moderationBusy=false;}
+}
+$('moderation').onclick=()=>{reportOffset=0;loadReports();};
+$('reportsNext').onclick=()=>{reportOffset+=50;loadReports();};
+$('mfaVerify').onclick=async()=>{
+ if(!nominalUser||mfaBusy)return;const g=mfaGeneration;
+ const code=$('mfaCode').value;$('mfaCode').value='';if(!/^[0-9]{6}$/.test(code))return;
+ mfaBusy=true;$('mfaVerify').disabled=true;$('mfaCancel').disabled=true;
+ try{await requireNominal();if(g!==mfaGeneration)return;const {data,error}=await client.auth.mfa.listFactors();if(error)throw {code:'session'};
+ if(g!==mfaGeneration)return;
+ const factor=mfaPending?{id:mfaPending}:data?.totp?.find(x=>x.status==='verified');if(!factor){$('moderationStatus').textContent='Touchez Configurer mon authentificateur pour commencer.';return;}
+ const result=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code});if(g!==mfaGeneration)return;if(result.error)throw {code:'double_authentification'};clearMfaEnrollment();await loadReports();
+ }catch(e){if(g===mfaGeneration)$('moderationStatus').textContent=message(e);}finally{if(g===mfaGeneration){mfaBusy=false;$('mfaVerify').disabled=false;$('mfaCancel').disabled=false;}}
+};
+$('report').onclick=async()=>{
+ if(!nominalUser||!current||$('report').disabled)return;
+ const g=epoch,id=current.id,motif=$('reportReason').value;
+ $('report').disabled=true;$('reportStatus').textContent='Envoi…';
+ try{const r=await request('signalement.deposer',id,{motif});if(g!==epoch)return;if(r.signale!==true)throw {code:'invalide'};$('reportStatus').textContent='Signalement envoyé';}
+ catch(e){if(g===epoch){$('reportStatus').textContent=message(e);$('report').disabled=false;}}
+};
+$('play').onclick=()=>{if(document.hidden)return;if(!room&&resumeDirect){const target=resumeDirect;resumeDirect=null;watch(target);return;}if(!room)return;const g=epoch,r=room;$('video').play().then(()=>{if(g===epoch&&room===r)say('Vision en direct');}).catch(()=>{if(g===epoch&&room===r)say('Lecture indisponible. Revenez aux directs.');});};
 $('logout').hidden=true;$('logout').onclick=async()=>{showLogin();try{await client.auth.signOut({scope:'local'});say('Vous êtes déconnecté.');}catch{say('Déconnexion à vérifier. Fermez cet onglet.');}};
-window.addEventListener('pagehide',()=>{listEpoch++;cleanup();subscription?.unsubscribe();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListTimer();if(!$('home').hidden){listEpoch++;for(const c of requests)c.abort();requests.clear();$('refresh').disabled=false;}if(room||!$('player').hidden)cleanup('Lecture arrêtée en arrière-plan. Revenez aux directs.');}else if(room&&Date.now()>=deadline)cleanup('Session expirée.');else scheduleList();});
-(async()=>{try{
+function observeAuth(){if(!client||subscription)return;subscription=client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(nominalUser&&!nominalSession(session))){showLogin();say('Reconnectez-vous pour continuer.');}}).data.subscription;}
+window.addEventListener('pagehide',()=>{const wasPlaying=room||!$('player').hidden;authGeneration++;hideNominal();listEpoch++;stopForBackground(wasPlaying?'Lecture arrêtée car la page a été quittée. Revenez aux directs.':undefined);subscription?.unsubscribe();subscription=null;});
+window.addEventListener('pageshow',event=>{if(event.persisted)observeAuth();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMfaEnrollment();stopListTimer();if(!$('home').hidden){listEpoch++;for(const c of requests)c.abort();requests.clear();$('refresh').disabled=false;}if(room||!$('player').hidden)stopForBackground('Lecture arrêtée car la page a été quittée. Revenez aux directs.');}else if(room&&Date.now()>=deadline)cleanup('Session expirée.');else scheduleList();});
+(async()=>{const g=authGeneration;try{
  const u=new URL(VISION_CONFIG.supabaseUrl);if(u.protocol!=='https:'||u.origin!==VISION_CONFIG.supabaseUrl||!VISION_CONFIG.anonKey||VISION_CONFIG.anonKey.startsWith('sb_secret_'))throw Error();
  if(!VISION_CONFIG.anonKey.startsWith('sb_publishable_')){const parts=VISION_CONFIG.anonKey.split('.');if(parts.length!==3||JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))).role!=='anon')throw Error();}
  if(!window.supabase||!window.LivekitClient)throw Error();
  client=supabase.createClient(u.origin,VISION_CONFIG.anonKey,{auth:{persistSession:true,storage:localStorage,autoRefreshToken:true,detectSessionInUrl:false}});
- subscription=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){showLogin();say('Reconnectez-vous pour continuer.');}}).data.subscription;
+ observeAuth();
  const h=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,'',location.pathname+location.search);
- if(h.get('access_token')&&h.get('refresh_token')){const {error:e2}=await client.auth.setSession({access_token:h.get('access_token'),refresh_token:h.get('refresh_token')});if(!e2){await list();return;}say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
- if(h.get('error')||h.get('error_description')){say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
- const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session){await list();return;}
- say('Chargement…');const {error:ea}=await client.auth.signInAnonymously();if(ea){say('Accès indisponible pour l’instant. Réessayez dans une minute.');return;}await list();
+ if(h.get('access_token')&&h.get('refresh_token')){const {error:e2}=await client.auth.setSession({access_token:h.get('access_token'),refresh_token:h.get('refresh_token')});if(g!==authGeneration)return;if(!e2){await list();return;}showLogin();say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
+ if(h.get('error')||h.get('error_description')){showLogin();say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
+ const {data,error}=await client.auth.getSession();if(g!==authGeneration)return;if(error)throw error;if(data.session){await list();return;}
+ say('Chargement…');const {error:ea}=await client.auth.signInAnonymously();if(g!==authGeneration)return;if(ea){say('Accès indisponible pour l’instant. Réessayez dans une minute.');return;}await list();
  }catch{$('connect').disabled=true;$('forgot').disabled=true;$('magic').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
 })();
 </script></body></html>
