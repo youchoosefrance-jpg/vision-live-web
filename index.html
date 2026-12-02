@@ -6,7 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js" integrity="sha384-q3RIS2hdqSUUJyfKjLY7XL13pdapMLYRnU1QFufByuw2/zfHdFrffgVB7teCt2Vk" crossorigin="anonymous"></script>
 <style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}</style>
 </head><body><h1>Vision Live</h1><p>Regardez les directs auxquels votre compte est invité.</p><p id="status" role="status" aria-live="polite"></p>
-<section id="login"><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
+<section id="login"><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="magic" type="button">Recevoir mon lien de connexion par e-mail</button><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
 <section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><div id="list"></div></section>
 <section id="player" hidden><h2 id="title"></h2><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><audio id="audio" muted></audio><button id="sound" disabled>Activer le son</button><p id="soundStatus" role="status" aria-live="polite">Cette Vision est diffusée sans son</p><button id="back">Retour aux directs</button><small>Le son reste coupé tant que vous ne l’activez pas. Gardez cette page visible pendant la lecture.</small></section>
 <script id="vision-app">
@@ -115,6 +115,12 @@ async function list(){
  }catch(e){if(n===listEpoch)say(message(e));}finally{if(n===listEpoch){$('refresh').disabled=false;scheduleList();}}
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('connect').disabled=true;say('Connexion…');let password=$('password').value;$('password').value='';try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password});password='';if(error){say('Identifiants refusés. Vérifiez votre compte.');return;}await list();}catch{say('Connexion indisponible. Réessayez.');}finally{password='';$('connect').disabled=false;}};
+$('magic').onclick=async()=>{
+ const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();return;}
+ $('magic').disabled=true;$('password').value='';
+ try{await client.auth.signInWithOtp({email:email.value.trim(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});}catch{}
+ finally{say('Si ce compte est invité, un e-mail avec un lien de connexion vient de partir. Ouvrez-le sur ce téléphone, dans Safari.');$('magic').disabled=false;}
+};
 $('forgot').onclick=async()=>{
  const email=$('email');if(!email.value.trim()||!email.checkValidity()){email.reportValidity();return;}
  $('forgot').disabled=true;$('password').value='';
@@ -140,9 +146,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListTi
  const u=new URL(VISION_CONFIG.supabaseUrl);if(u.protocol!=='https:'||u.origin!==VISION_CONFIG.supabaseUrl||!VISION_CONFIG.anonKey||VISION_CONFIG.anonKey.startsWith('sb_secret_'))throw Error();
  if(!VISION_CONFIG.anonKey.startsWith('sb_publishable_')){const parts=VISION_CONFIG.anonKey.split('.');if(parts.length!==3||JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))).role!=='anon')throw Error();}
  if(!window.supabase||!window.LivekitClient)throw Error();
- client=supabase.createClient(u.origin,VISION_CONFIG.anonKey,{auth:{persistSession:true,storage:sessionStorage,autoRefreshToken:true,detectSessionInUrl:false}});
+ client=supabase.createClient(u.origin,VISION_CONFIG.anonKey,{auth:{persistSession:true,storage:localStorage,autoRefreshToken:true,detectSessionInUrl:false}});
  subscription=client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){showLogin();say('Reconnectez-vous pour continuer.');}}).data.subscription;
+ const h=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+ if(h.get('access_token')&&h.get('refresh_token')){const {error:e2}=await client.auth.setSession({access_token:h.get('access_token'),refresh_token:h.get('refresh_token')});if(!e2){await list();return;}say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
+ if(h.get('error')||h.get('error_description')){say('Lien expiré ou déjà utilisé. Redemandez un lien de connexion.');return;}
  const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session)await list();else say('Connectez-vous avec votre compte invité.');
- }catch{$('connect').disabled=true;$('forgot').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
+ }catch{$('connect').disabled=true;$('forgot').disabled=true;$('magic').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
 })();
 </script></body></html>
