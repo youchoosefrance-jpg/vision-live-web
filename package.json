@@ -1,0 +1,10 @@
+{
+  "name": "vision-gr-page-tests",
+  "private": true,
+  "dependencies": {
+    "playwright": "1.65.1"
+  },
+  "scripts": {
+    "test": "node --test tests/jd.test.cjs"
+  }
+}

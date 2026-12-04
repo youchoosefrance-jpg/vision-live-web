@@ -1,0 +1,21 @@
+{
+  "base": "94d3540212218139db86f2b7603e9a62d19d9179",
+  "before": {
+    "tests": 2,
+    "failed": 2,
+    "cases": [
+      "reconnect",
+      "replacement microphone"
+    ]
+  },
+  "after": {
+    "tests": 22,
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0
+  },
+  "externalRequests": 0,
+  "physicalPlayback": false,
+  "cspVerified": true,
+  "publicKey": "placeholder"
+}
