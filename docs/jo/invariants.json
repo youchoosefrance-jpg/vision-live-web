@@ -1,0 +1,13 @@
+{
+  "base": "a96ac3e43bb9f0f189e3002359fbf9faa25cafe4",
+  "audioAndCleanupIdentical": true,
+  "requestGrantRenewalIdentical": true,
+  "subscriptionAndRoomConnectPathIdentical": true,
+  "soundClickHandlerIdentical": true,
+  "styleIdentical": true,
+  "cspHashesVerified": true,
+  "placeholderKey": true,
+  "indexUnchanged": true,
+  "noNewRequestCallSite": true,
+  "onlyDirectQueryRead": true
+}

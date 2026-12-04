@@ -1,0 +1,9 @@
+const fs=require('fs'),cp=require('child_process'),assert=require('assert/strict');const norm=s=>s.replaceAll('\r\n','\n');const base='a96ac3e43bb9f0f189e3002359fbf9faa25cafe4',old=norm(cp.execFileSync('git',['show',base+':spectateur-v8.html'],{encoding:'utf8'})),html=norm(fs.readFileSync('spectateur-v8.html','utf8'));const piece=(s,a,b)=>{assert.ok(s.includes(a)&&s.includes(b));return s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)))};
+for(const[a,b]of [['function resetMeter()','async function request('],['async function request(','function subscriptions('],['function subscriptions(','let wantSound=false;'],["try{const s=grant(await request('direct.regarder',d.id),d.id);",'}catch(e){if(g===epoch)']])assert.equal(piece(old,a,b).trim(),piece(html,a,b).trim(),a);
+assert.equal(html.match(/\$\('sound'\)\.onclick=[^]*?;\$\('play'\)/)[0],old.match(/\$\('sound'\)\.onclick=[^]*?;\$\('play'\)/)[0]);
+assert.equal(piece(old,'<style>','</style>'),piece(html,'<style>','</style>'));
+assert.equal(require(process.cwd()+'/tests/csp.cjs').hashes(html),html);assert.ok(!html.includes("'unsafe-inline'"));assert.equal(html.match(/<meta name="vision-anon-key" content="([^"]+)"/)[1],'__CLE_PUBLIQUE_ANON__');
+assert.equal((html.match(/await request\(/g)||[]).length,(old.match(/await request\(/g)||[]).length);
+assert.equal((html.match(/location\./g)||[]).length,1);assert.ok(html.includes("new URLSearchParams(location.search).getAll('direct')"));
+assert.equal(cp.execFileSync('git',['diff','--name-only',base,'--','index.html'],{encoding:'utf8'}),'');
+const result={base,audioAndCleanupIdentical:true,requestGrantRenewalIdentical:true,subscriptionAndRoomConnectPathIdentical:true,soundClickHandlerIdentical:true,styleIdentical:true,cspHashesVerified:true,placeholderKey:true,indexUnchanged:true,noNewRequestCallSite:true,onlyDirectQueryRead:true};fs.writeFileSync('docs/jo/invariants.json',JSON.stringify(result,null,2)+'\n');console.log(result);

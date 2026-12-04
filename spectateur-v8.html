@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-61KVVAEfw0AXGQWN7sTuy/0WPtLx2zvDeeM+OzdYIi0=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-e9G+RY0dgfIxje0jxeIMLtrfBvBxtnFbJ+/pqgwuiYM='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://*.livekit.cloud https://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jtwkw2nsFK6rQF/PwQZpfkc97Kjva+raMRwgQ4/xg24=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-e9G+RY0dgfIxje0jxeIMLtrfBvBxtnFbJ+/pqgwuiYM='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://*.livekit.cloud https://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vision Live — Spectateur avec son</title>
 <!-- Configuration publique par Claude avant publication. Aucun secret serveur. -->
-<meta name="vision-anon-key" content="sb_publishable_AtKuDtWNkUsv-lm_qBoxew_0DMK-rWg">
+<meta name="vision-anon-key" content="__CLE_PUBLIQUE_ANON__">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js" integrity="sha384-q3RIS2hdqSUUJyfKjLY7XL13pdapMLYRnU1QFufByuw2/zfHdFrffgVB7teCt2Vk" crossorigin="anonymous"></script>
 <style>
@@ -80,7 +80,7 @@ async function activateSound(){
  }catch{if(g===epoch&&a===audioEpoch){resetMeter();element.pause();element.muted=true;$('soundStatus').textContent='Lecture audio bloquée. Touchez « Activer le son » pour réessayer.';}}
 }
 let wantSound=false;
-async function watch(d){wantSound=false;cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');videoState('connecting');
+async function watch(d,fromLink=false){wantSound=false;cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');videoState('connecting');
  try{const s=grant(await request('direct.regarder',d.id),d.id);if(g!==epoch)return;current={id:d.id,publisher:'diffuseur-'+d.diffuseur,url:s.url,name:s.name};deadline=s.until;expiry(g);
  const r=new LivekitClient.Room({adaptiveStream:false,dynacast:false});room=r;const E=LivekitClient.RoomEvent,T=LivekitClient.Track;
  r.on(E.TrackPublished,()=>subscriptions(g));
@@ -97,10 +97,13 @@ async function watch(d){wantSound=false;cleanup();listEpoch++;const g=epoch;$('h
  r.on(E.Reconnected,()=>{if(g!==epoch)return;reconnecting=false;clearTimeout(connectTimer);subscriptions(g);if(g!==epoch)return;videoState(videoAttached?null:'waiting');$('sound').disabled=!audioTrack||audioMuted;$('soundStatus').textContent='Touchez « Activer le son ».';if(wantSound&&audioTrack&&!audioMuted)void activateSound();say('Vision en direct');});
  connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion vidéo impossible. Actualisez les directs.');},30000);
  await r.connect(s.url,s.token,{autoSubscribe:false});s.token='';if(g!==epoch){await r.disconnect();return;}if(r.name!==s.name)throw {code:'invalide'};clearTimeout(connectTimer);subscriptions(g);if(g!==epoch)return;videoState(videoAttached?null:'waiting');if(!videoAttached)say('Connecté au direct');schedule(g);
- }catch(e){if(g===epoch)cleanup(errorText(e));}}
-async function list(){cleanup();const g=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('list').replaceChildren();say('Chargement…');
+  }catch(e){if(g===epoch){cleanup(errorText(e),fromLink&&['direct_termine','direct_introuvable'].includes(e?.code)?'unavailable':undefined);if(fromLink)$('back').textContent='Voir les directs en cours';}}}
+function linkedDirect(){const values=new URLSearchParams(location.search).getAll('direct');if(!values.length)return undefined;return values.length===1&&values[0].length===36&&UUID.test(values[0].toLowerCase())?values[0].toLowerCase():null;}
+function linkedUnavailable(){cleanup('Ce direct n’existe pas ou n’est plus disponible.','unavailable');listEpoch++;$('home').hidden=true;$('player').hidden=false;$('title').textContent='Vision en direct';$('back').textContent='Voir les directs en cours';}
+async function list(target=undefined){cleanup();$('back').textContent='Revenir aux directs';const g=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('list').replaceChildren();say('Chargement…');
  try{const b=await request('accueil');if(g!==listEpoch)return;if(!Array.isArray(b.directs))throw {code:'invalide'};
  const directs=b.directs.filter(d=>UUID.test(d.id)&&UUID.test(d.diffuseur)).slice(0,100);for(const d of directs){const article=document.createElement('article'),title=document.createElement('h2'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);button.textContent='Regarder';button.onclick=()=>watch(d);article.append(title,button);$('list').append(article);}say(directs.length?'Choisissez un direct.':'Aucun direct pour le moment.');
+ if(target!==undefined){const selected=target===null?null:directs.find(d=>d.id===target);if(selected)await watch(selected,true);else linkedUnavailable();}
  }catch(e){if(g===listEpoch)say(errorText(e));}finally{if(g===listEpoch&&!document.hidden)listTimer=setTimeout(list,15000);}}
 $('refresh').onclick=()=>list();$('back').onclick=()=>list();$('sound').onclick=()=>{wantSound=true;activateSound();};$('play').onclick=()=>{$('video').play().catch(()=>say('Lecture vidéo bloquée. Réessayez.'));};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){listEpoch++;cleanup('Lecture arrêtée en arrière-plan. Actualisez les directs.');}});
@@ -108,7 +111,7 @@ window.addEventListener('pagehide',()=>{listEpoch++;cleanup();});
 window.addEventListener('securitypolicyviolation',e=>{if(e.disposition==='enforce'&&e.effectiveDirective==='connect-src')cleanup('Connexion bloquée par la sécurité de la page. Prévenez Claude.');});
 (async()=>{try{if(window.top!==window.self){say('Ouvrez cette page directement dans un onglet.');return;}if(!CONFIG.key.startsWith('sb_publishable_')){const p=CONFIG.key.split('.');if(p.length!==3||JSON.parse(atob(p[1].replace(/-/g,'+').replace(/_/g,'/'))).role!=='anon')throw Error();}
  client=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:true,storageKey:'vision-iw-anonymous',autoRefreshToken:true,detectSessionInUrl:false}});
- const {data}=await client.auth.getSession();if(document.hidden)return;if(data.session?.user?.is_anonymous!==true){const {error}=await client.auth.signInAnonymously();if(error)throw {code:'session'};}if(!document.hidden)await list();
+ const {data}=await client.auth.getSession();if(document.hidden)return;if(data.session?.user?.is_anonymous!==true){const {error}=await client.auth.signInAnonymously();if(error)throw {code:'session'};}if(!document.hidden)await list(linkedDirect());
  }catch(e){say(CONFIG.key==='__CLE_PUBLIQUE_ANON__'?'Page en préparation : Claude doit renseigner la clé publique.':errorText(e));}})();
 })();
 </script></main></body></html>

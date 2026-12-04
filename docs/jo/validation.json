@@ -1,0 +1,13 @@
+{
+  "tests": 39,
+  "passed": 39,
+  "failed": 0,
+  "cancelled": 0,
+  "skipped": 0,
+  "retained": 31,
+  "added": 8,
+  "durationMs": 39648.2628,
+  "network": "all intercepted locally",
+  "invariants": "tests/jo-invariants.cjs passed",
+  "capturesInspected": 2
+}
