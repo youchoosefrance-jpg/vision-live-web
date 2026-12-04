@@ -1,0 +1,21 @@
+{
+  "tests": 40,
+  "passed": 40,
+  "failures": 0,
+  "cancelled": 0,
+  "skipped": 0,
+  "retained": 39,
+  "added": 1,
+  "durationMs": 19535.2206,
+  "network": "intercepted locally",
+  "previewWidth": 1200,
+  "previewHeight": 630,
+  "previewBytes": 57089,
+  "faviconWidth": 64,
+  "faviconHeight": 64,
+  "visualInspection": [
+    "preview JPEG",
+    "favicon PNG",
+    "full preview capture PNG"
+  ]
+}
