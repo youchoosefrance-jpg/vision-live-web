@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VgnhHpqqKwv0ALzuqMp9v15qnf+r92o1J1mrARqOb1I=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-G/rT/LIUcprXcnyNToFR/nvIKKjhpLaCwK7Qv/H6DrE='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://*.livekit.cloud https://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B3yZbPpZzDhhYJL9jhjdMjfp375l1H/Pi9kScPfx5kY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-G/rT/LIUcprXcnyNToFR/nvIKKjhpLaCwK7Qv/H6DrE='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://*.livekit.cloud https://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vision Live — Spectateur avec son</title>
 <!-- Configuration publique par Claude avant publication. Aucun secret serveur. -->
 <meta name="vision-anon-key" content="sb_publishable_AtKuDtWNkUsv-lm_qBoxew_0DMK-rWg">
@@ -68,7 +68,8 @@ async function activateSound(){
  meterTimer=setInterval(()=>{if(g!==epoch||a!==audioEpoch||node!==analyser)return;node.getFloatTimeDomainData(data);let energy=0;for(const x of data)energy+=x*x;const rms=Math.sqrt(energy/data.length);const level=Number.isFinite(rms)?Math.min(100,Math.round(rms*400)):0;$('meter').value=level;if(rms>0.0001)lastSignal=performance.now();$('received').textContent='Son reçu : '+(lastSignal>0&&performance.now()-lastSignal<1000?'oui':'non');},100);
  }catch{if(g===epoch&&a===audioEpoch){resetMeter();element.pause();element.muted=true;$('soundStatus').textContent='Lecture audio bloquée. Touchez « Activer le son » pour réessayer.';}}
 }
-async function watch(d){cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');
+let wantSound=false;
+async function watch(d){wantSound=false;cleanup();listEpoch++;const g=epoch;$('home').hidden=true;$('player').hidden=false;$('title').textContent=d.titre||'Vision en direct';say('Connexion…');
  try{const s=grant(await request('direct.regarder',d.id),d.id);if(g!==epoch)return;current={id:d.id,publisher:'diffuseur-'+d.diffuseur,url:s.url,name:s.name};deadline=s.until;expiry(g);
  const r=new LivekitClient.Room({adaptiveStream:false,dynacast:false});room=r;const E=LivekitClient.RoomEvent,T=LivekitClient.Track;
  r.on(E.TrackPublished,()=>subscriptions(g));
@@ -78,7 +79,7 @@ async function watch(d){cleanup();listEpoch++;const g=epoch;$('home').hidden=tru
  r.on(E.TrackUnsubscribed,track=>{if(g!==epoch)return;if(track===audioTrack)clearAudio('Le diffuseur a coupé le son.');else if(track===videoTrack&&!reconnecting)cleanup(ENDED);});
  r.on(E.TrackUnpublished,pub=>{if(g!==epoch)return;if(pub.trackSid===selectedAudio)clearAudio('Le diffuseur a coupé le son.');else if(pub.trackSid===selectedVideo&&!reconnecting)cleanup(ENDED);});
  r.on(E.TrackMuted,(pub,p)=>{if(g!==epoch||p.identity!==current?.publisher)return;if(pub.trackSid===selectedAudio){audioEpoch++;resetMeter();audioMuted=true;$('audio').pause();$('audio').muted=true;$('sound').disabled=true;$('soundStatus').textContent='Le diffuseur a coupé le son.';}});
- r.on(E.TrackUnmuted,(pub,p)=>{if(g!==epoch||p.identity!==current?.publisher||pub.trackSid!==selectedAudio)return;audioMuted=false;$('sound').disabled=false;$('soundStatus').textContent='Touchez « Activer le son ».';});
+ r.on(E.TrackUnmuted,(pub,p)=>{if(g!==epoch||p.identity!==current?.publisher||pub.trackSid!==selectedAudio)return;audioMuted=false;$('sound').disabled=false;$('soundStatus').textContent='Touchez « Activer le son ».';if(wantSound&&audioTrack)activateSound();});
  r.on(E.ParticipantDisconnected,p=>{if(g===epoch&&!reconnecting&&p.identity===current?.publisher)cleanup(ENDED);});
  r.on(E.Disconnected,()=>{if(g===epoch)cleanup('Connexion vidéo interrompue. Actualisez les directs.');});
  r.on(E.Reconnecting,()=>{if(g!==epoch)return;reconnecting=true;audioEpoch++;resetMeter();$('audio').pause();$('audio').muted=true;$('sound').disabled=true;say('Reconnexion en cours…');clearTimeout(connectTimer);connectTimer=setTimeout(()=>{if(g===epoch)cleanup('Connexion perdue. Actualisez les directs.');},30000);});
@@ -90,7 +91,7 @@ async function list(){cleanup();const g=++listEpoch;$('player').hidden=true;$('h
  try{const b=await request('accueil');if(g!==listEpoch)return;if(!Array.isArray(b.directs))throw {code:'invalide'};
  const directs=b.directs.filter(d=>UUID.test(d.id)&&UUID.test(d.diffuseur)).slice(0,100);for(const d of directs){const article=document.createElement('article'),title=document.createElement('h2'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);button.textContent='Regarder';button.onclick=()=>watch(d);article.append(title,button);$('list').append(article);}say(directs.length?'Choisissez un direct.':'Aucun direct pour le moment.');
  }catch(e){if(g===listEpoch)say(errorText(e));}finally{if(g===listEpoch&&!document.hidden)listTimer=setTimeout(list,15000);}}
-$('refresh').onclick=()=>list();$('back').onclick=()=>list();$('sound').onclick=activateSound;$('play').onclick=()=>{$('video').play().catch(()=>say('Lecture vidéo bloquée. Réessayez.'));};
+$('refresh').onclick=()=>list();$('back').onclick=()=>list();$('sound').onclick=()=>{wantSound=true;activateSound();};$('play').onclick=()=>{$('video').play().catch(()=>say('Lecture vidéo bloquée. Réessayez.'));};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){listEpoch++;cleanup('Lecture arrêtée en arrière-plan. Actualisez les directs.');}});
 window.addEventListener('pagehide',()=>{listEpoch++;cleanup();});
 window.addEventListener('securitypolicyviolation',e=>{if(e.disposition==='enforce'&&e.effectiveDirective==='connect-src')cleanup('Connexion bloquée par la sécurité de la page. Prévenez Claude.');});
