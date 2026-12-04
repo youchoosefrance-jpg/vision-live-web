@@ -1,0 +1,9 @@
+{
+  "base": "53455cc4d9c6d157bd73656953a65a3d29166350",
+  "applicationScriptIdenticalAfterLfNormalization": true,
+  "applicationScriptSha256": "3247850492fbe8df5336ade1fc27d6c8559dbf5ebd8684071ccc379d80447209",
+  "cspHashesVerified": true,
+  "externalScriptsAndSriUnchanged": true,
+  "publicKey": "placeholder",
+  "network": "browser test requests intercepted; no live service"
+}
