@@ -1,0 +1,11 @@
+{
+  "base": "14dee075530e6cf681209491e0d681de3879a647",
+  "audioFunctionsIdentical": true,
+  "requestAndGrantIdentical": true,
+  "soundClickHandlerIdentical": true,
+  "cspHashesVerified": true,
+  "localSdkMatchesPageSri": true,
+  "sdkHasRoomDeletedEnum": true,
+  "runtimeNewNetworkRequests": 0,
+  "tests": "31 Chromium pass; all network intercepted"
+}
