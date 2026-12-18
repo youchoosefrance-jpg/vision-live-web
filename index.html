@@ -1,18 +1,38 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QUI6JiRpQmhVBNNsPfVAjsvE0gSNQaIS8kQIYNESqDg=' 'sha256-c7wXkLeD1pJ9DcN0XieznuL4kD/fX+1d1f9RBJvy18M=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-0zu4YcwnCe6sWCA76miqhLP0na01OYnnHg3zSZjooTA='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://vision-live-essai-wp7874y2.livekit.cloud https://vision-live-essai-wp7874y2.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QUI6JiRpQmhVBNNsPfVAjsvE0gSNQaIS8kQIYNESqDg=' 'sha256-q42uOVNUmdBGKH+HEIjmTROUgD4VegImP/B8qJskPJk=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js; style-src 'sha256-yrbi12Fi+RLxjrXdWLJn8/4LPJrGaa6brOzzsYsIc20='; connect-src https://fpyhyhiuvbtrjjiadzwx.supabase.co wss://vision-live-essai-wp7874y2.livekit.cloud https://vision-live-essai-wp7874y2.livekit.cloud; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vision Live — Regarder</title>
 <!-- Configuration publique par Claude avant publication. Aucun secret serveur. -->
 <script>const VISION_CONFIG = Object.freeze({supabaseUrl:"https://fpyhyhiuvbtrjjiadzwx.supabase.co",anonKey:"sb_publishable_AtKuDtWNkUsv-lm_qBoxew_0DMK-rWg",functionName:"vision-live"});</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.js" integrity="sha384-sddcMIX7Ar6auuLM3TihDPYO6uOeMYsjtmZKfi8V83eeqdFWdnpAtk90odEwbXjh" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js" integrity="sha384-q3RIS2hdqSUUJyfKjLY7XL13pdapMLYRnU1QFufByuw2/zfHdFrffgVB7teCt2Vk" crossorigin="anonymous"></script>
-<style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#duration{font-size:26px;font-weight:600}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}</style>
-</head><body><h1>Vision Live</h1><p>Regardez les directs Vision en cours.</p><button id="switchAccount" type="button">Changer de compte</button><p id="status" role="status" aria-live="polite"></p>
+<style>body{font:18px system-ui;margin:auto;max-width:760px;padding:24px;color:#162636;background:#f4f7fa}h1{font-size:30px}label{display:block;margin:16px 0 6px}input,button{font:inherit;border:1px solid #536576;border-radius:8px;padding:12px;box-sizing:border-box}input{width:100%}button{background:#154c79;color:white;cursor:pointer;margin:8px 8px 8px 0;min-height:48px}button:disabled{opacity:.5;cursor:wait}section,article{background:white;padding:18px;border-radius:12px;margin:16px 0}video{width:100%;max-height:65vh;background:#101820;border-radius:8px}#duration{font-size:26px;font-weight:600}#status{min-height:1.6em}small{display:block;color:#405268} [hidden]{display:none!important}
+body:not(.adulte)>:not(#ageVision){display:none!important}
+#ageVision{max-width:28rem;margin:12vh auto;padding:1.5rem;text-align:center}
+#ageVision button{display:block;width:100%;margin:1rem auto;min-height:48px}
+</style>
+</head><body><h1>Vision Live</h1><p>Regardez les démonstrations publiques de Vision.</p><button id="switchAccount" type="button">Changer de compte</button><p id="status" role="status" aria-live="polite"></p>
 <section id="login" hidden><h2>Se connecter</h2><form id="loginForm"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button id="connect" type="submit">Se connecter</button></form><button id="magic" type="button">Recevoir mon lien de connexion par e-mail</button><div id="codeBox" hidden><label for="code">Code reçu par e-mail</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button id="verify" type="button">Valider le code</button></div><button id="forgot" type="button">Mot de passe oublié ?</button><small>Utilisez votre compte existant. Cette page ne crée pas de compte.</small></section>
 <section id="home" hidden><button id="refresh">Actualiser les directs</button><button id="logout">Se déconnecter</button><button id="moderation" hidden disabled>Modération</button><section id="moderationPanel" hidden><h2>Signalements</h2><p id="moderationStatus" role="status"></p><label for="mfaCode">Code de double authentification</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button id="mfaVerify">Valider le code</button><p>Configurer un authentificateur est facultatif pour regarder. La validation du premier code sécurise ce compte et peut déconnecter ses autres sessions.</p><button id="mfaEnroll" type="button">Configurer mon authentificateur</button><div id="mfaEnrollment" hidden><img id="mfaQr" alt="QR code privé à scanner dans votre authentificateur" width="240" height="240"><p>Clé de configuration privée, affichée uniquement pendant cette étape :</p><code id="mfaSecret"></code><p>Gardez votre authentificateur. Cette clé n’est pas un code de récupération à usage unique.</p><button id="mfaCancel" type="button">Annuler la configuration</button></div><div id="reports"></div><button id="reportsNext" hidden>Page suivante</button></section><div id="list"></div></section>
 <section id="player" hidden><h2 id="title"></h2><p id="duration" hidden></p><video id="video" playsinline muted></video><button id="play">Lire la vidéo</button><audio id="audio" muted></audio><button id="sound" disabled>Activer le son</button><p id="soundStatus" role="status" aria-live="polite">Cette Vision est diffusée sans son</p><div id="reportControls" hidden><button id="report" disabled>Signaler cette Vision</button><label for="reportReason">Motif du signalement</label><select id="reportReason"><option value="violence">Violence</option><option value="haine">Haine</option><option value="nudite">Nudité</option><option value="mineur_en_danger">Mineur en danger</option><option value="danger">Danger</option><option value="vie_privee">Vie privée</option><option value="autre">Autre motif</option></select><p id="reportStatus" role="status"></p></div><button id="back">Actualiser les directs</button><small>Le son reste coupé tant que vous ne l’activez pas. Gardez cette page visible pendant la lecture.</small></section>
 <script id="vision-app">
 'use strict';
+const gate=document.createElement('section');
+gate.id='ageVision';
+gate.setAttribute('aria-label','Accès à Vision Live');
+const title=document.createElement('h2'),note=document.createElement('p'),okAge=document.createElement('button'),noAge=document.createElement('button');
+title.textContent='Vision Live';
+note.textContent='Cette démonstration est réservée aux personnes majeures.';
+note.setAttribute('role','status');
+okAge.textContent="J'ai 18 ans ou plus";
+noAge.textContent="J'ai moins de 18 ans";
+gate.append(title,note,okAge,noAge);
+document.body.prepend(gate);
+noAge.onclick=()=>{note.textContent="Accès réservé aux personnes de 18 ans ou plus.";okAge.remove();noAge.remove()};
+okAge.onclick=()=>{
+if(!okAge.isConnected)return;
+gate.remove();
+document.body.classList.add('adulte');
 (() => {
 if(window.top!==window.self){document.body.replaceChildren();return;}
 const $=id=>document.getElementById(id), say=text=>{$('status').textContent=text;};
@@ -75,7 +95,7 @@ async function api(action,direct,signal,extra={}){
  if(!['accueil','direct.regarder','signalement.deposer','moderation.liste','moderation.arreter','moderation.suspendre'].includes(action))throw {code:'invalide'};
  const {data,error}=await client.auth.getSession();if(error||!data.session)throw {code:'session'};
  if(!['accueil','direct.regarder'].includes(action)&&!nominalSession(data.session))throw {code:'droit'};
- let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{}),...extra}),signal});b=await r.json();}catch(e){throw {code:'reseau'};}
+ let r,b;try{r=await fetch(VISION_CONFIG.supabaseUrl+'/functions/v1/'+VISION_CONFIG.functionName,{method:'POST',headers:{authorization:'Bearer '+data.session.access_token,apikey:VISION_CONFIG.anonKey,'content-type':'application/json'},body:JSON.stringify({action,...(direct?{direct}:{}),...extra,majeur:true}),signal});b=await r.json();}catch(e){throw {code:'reseau'};}
  if(!r.ok||b.ok!==true)throw {code:typeof b.code==='string'?b.code:'invalide'};return b;
 }
 async function request(action,id,extra={}){const c=new AbortController();requests.add(c);const timer=setTimeout(()=>c.abort(),15000);try{return await api(action,id,c.signal,extra);}finally{clearTimeout(timer);requests.delete(c);}}
@@ -139,7 +159,7 @@ async function list(){
  clearMfaEnrollment();$('moderationPanel').hidden=true;$('reports').replaceChildren();cleanup();const n=++listEpoch;$('player').hidden=true;$('home').hidden=false;$('login').hidden=true;$('list').replaceChildren();$('refresh').disabled=true;say('Chargement…');
  try{const {data,error}=await client.auth.getSession();if(n!==listEpoch)return;if(error||!data.session)throw {code:'session'};if(nominalUser&&!nominalSession(data.session))hideNominal();userId=data.session.user?.id||null;const b=await request('accueil');if(n!==listEpoch)return;if(!Array.isArray(b.directs)||b.directs.length>100)throw {code:'invalide'};
  for(const d of b.directs){if(!UUID.test(d.id)||!UUID.test(d.diffuseur))continue;const a=document.createElement('article'),title=document.createElement('h2'),name=document.createElement('p'),button=document.createElement('button');title.textContent=String(d.titre||'Vision en direct').slice(0,200);name.textContent='Vision de '+String(d.profil?.nom||'un membre');const own=d.diffuseur===userId;if(own)name.textContent='Votre Vision';button.textContent='Regarder';button.disabled=own;button.onclick=()=>{if(!own)watch(d);};a.append(title,name,button);$('list').append(a);}
- say($('list').children.length?'Choisissez une Vision.':'Aucun direct en cours.');
+ say($('list').children.length?'Choisissez une Vision.':'Aucune démonstration publique en cours. Revenez plus tard.');
  }catch(e){if(n===listEpoch)say(message(e));}finally{if(n===listEpoch){$('refresh').disabled=false;scheduleList();}}
 }
 $('loginForm').onsubmit=async e=>{const g=authGeneration;e.preventDefault();$('connect').disabled=true;say('Connexion…');let password=$('password').value;$('password').value='';try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password});password='';if(g!==authGeneration)return;if(error){say('Identifiants refusés. Vérifiez votre compte.');return;}await completeNominalLogin(g);}catch{if(g===authGeneration)say('Connexion indisponible. Réessayez.');}finally{password='';$('connect').disabled=false;}};
@@ -261,4 +281,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMfaEn
  say('Chargement…');const {error:ea}=await client.auth.signInAnonymously();if(g!==authGeneration)return;if(ea){say('Accès indisponible pour l’instant. Réessayez dans une minute.');return;}await list();
  }catch{$('connect').disabled=true;$('forgot').disabled=true;$('magic').disabled=true;say('Page non configurée ou dépendance indisponible. Contactez Claude.');}})();
 })();
+};
 </script></body></html>
